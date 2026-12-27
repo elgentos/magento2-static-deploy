@@ -68,8 +68,6 @@ func (lp *LessPreprocessor) stageSourceFiles(area, theme string) error {
 	if len(themeParts) != 2 {
 		return fmt.Errorf("invalid theme format: %s", theme)
 	}
-	themeVendor := themeParts[0]
-	themeName := themeParts[1]
 
 	// Source locations to copy from (in priority order - later overrides earlier)
 	sources := []struct {
@@ -88,9 +86,17 @@ func (lp *LessPreprocessor) stageSourceFiles(area, theme string) error {
 
 		// Hyva email module
 		{filepath.Join(lp.magentoRoot, "vendor/hyva-themes/magento2-email-module/src/view", area, "web"), ""},
+	}
 
-		// Theme's own web directory
-		{filepath.Join(lp.magentoRoot, "app/design", area, themeVendor, themeName, "web"), ""},
+	// Theme and its parents, most distant ancestor first so child themes override
+	chain := getThemeParentChain(lp.magentoRoot, area, theme)
+	for i := len(chain) - 1; i >= 0; i-- {
+		if themePath := getThemePath(lp.magentoRoot, area, chain[i]); themePath != "" {
+			sources = append(sources, struct {
+				path   string
+				prefix string
+			}{filepath.Join(themePath, "web"), ""})
+		}
 	}
 
 	for _, source := range sources {
